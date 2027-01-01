@@ -17,9 +17,39 @@ app.get('/notes', async (req, res) => {
 app.get('/notes/:id', async (req, res) => {
   const id = req.params.id;
   if (!/^\d+$/.test(id)) return res.status(400).json({ error: 'invalid id' });
+
   const result = await pool.query('SELECT * FROM notes WHERE id = $1', [id]);
   if (result.rows.length === 0) return res.status(404).json({ error: 'note not found' });
+
   res.json(result.rows[0]);
+});
+
+app.delete('/notes/:id', async (req, res) => {
+  const id = req.params.id;
+  if (!/^\d+$/.test(id)) return res.status(400).json({ error: 'invalid id' });
+
+  const result = await pool.query('DELETE FROM notes WHERE id = $1 RETURNING id', [id]);
+  if (result.rows.length === 0) return res.status(404).json({ error: 'note not found' });
+
+  res.status(204).end();
+});
+
+app.put('/notes/:id', async (req, res) => {
+  const id = req.params.id;
+  if (!/^\d+$/.test(id)) return res.status(400).json({ error: 'invalid id' });
+
+  const { title, content } = req.body ?? {};
+  if (!title || content === undefined) {
+    return res.status(400).json({ error: 'title and content are required' });
+  }
+
+  const result = await pool.query(
+    'UPDATE notes SET title = $1, content = $2, updated_at = now() WHERE id = $3 RETURNING *;',
+    [title, content, id]
+  );
+  if (result.rows.length === 0) return res.status(404).json({ error: 'note not found' });
+
+  res.status(200).json(result.rows[0]);
 });
 
 app.post('/notes', async (req, res) => {
